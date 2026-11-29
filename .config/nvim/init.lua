@@ -104,25 +104,22 @@ vim.keymap.set('v', '<Leader>p', '"_dP')
 -- already leaves insert mode, so the mapping is unnecessary there anyway.
 vim.keymap.set('v', '<C-c>', '<ESC>')
 
--- Automatically appending a closing bracket in python 
--- in a new line when typing { or ( with carriage return
-vim.keymap.set('i', '{<CR>', function()
-  local filetype = vim.bo.filetype
-  if filetype == "python" then
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('{<CR><BS><BS>}<ESC>O<BS>', true, false, true), 'n', true)
-  else
-    -- due to smartindent, the newline has one extra indentation
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('{<CR>}<ESC>O', true, false, true), 'n', true)
+-- Automatically append a closing bracket on a new line when <CR> follows { or (
+-- NOTE: Map <CR> and inspect the previous char instead of mapping `(<CR>` /
+-- `{<CR>`. A multi-key mapping makes Neovim hold the typed `(` pending for
+-- 'timeoutlen', and an immediate <C-c> (an interrupt) discards it.
+vim.keymap.set('i', '<CR>', function()
+  local col = vim.fn.col('.') - 1
+  local close = ({ ['('] = ')', ['{'] = '}' })[vim.api.nvim_get_current_line():sub(col, col)]
+  if not close then
+    return '<CR>'
   end
-end)
-vim.keymap.set('i', '(<CR>', function()
-  local filetype = vim.bo.filetype
-  if filetype == "python" then
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('(<CR><BS><BS>)<ESC>O<BS>', true, false, true), 'n', true)
-  else
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('(<CR>)<ESC>O', true, false, true), 'n', true)
+  if vim.bo.filetype == 'python' then
+    return '<CR><BS><BS>' .. close .. '<Esc>O<BS>'
   end
-end)
+  -- due to smartindent, the newline has one extra indentation
+  return '<CR>' .. close .. '<Esc>O'
+end, { expr = true })
 
 -- Surrounding with brackets
 vim.keymap.set('n', '(<CR>', 'i(<CR><ESC>o)<ESC>k^')
